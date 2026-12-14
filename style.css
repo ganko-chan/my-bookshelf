@@ -1,0 +1,182 @@
+:root {
+  --bg-color: #f4f6f0;
+  --card-bg: #ffffff;
+  --primary: #4caf50;
+  --text-main: #333333;
+  --text-sub: #666666;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Hiragino Kaku Gothic ProN", sans-serif;
+  background-color: var(--bg-color);
+  color: var(--text-main);
+  margin: 0;
+  padding: 20px;
+}
+
+.dashboard {
+  max-width: 1000px;
+  margin: 0 auto 24px auto;
+}
+
+h1 {
+  font-size: 1.5rem;
+  margin-bottom: 16px;
+}
+
+/* メーターカード */
+.meter-card {
+  background: var(--card-bg);
+  padding: 16px 20px;
+  border-radius: 16px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+  margin-bottom: 16px;
+}
+
+.meter-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 10px;
+}
+
+.meter-title {
+  font-weight: bold;
+  font-size: 0.95rem;
+}
+
+.meter-stats {
+  font-weight: bold;
+  font-size: 1.1rem;
+  color: var(--primary);
+}
+
+.progress-bar-bg {
+  width: 100%;
+  height: 16px;
+  background-color: #e0e0e0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  background-color: var(--primary);
+  border-radius: 999px;
+  transition: width 0.5s ease;
+}
+
+/* フィルターボタン */
+.filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filter-btn {
+  border: none;
+  background: var(--card-bg);
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+  transition: all 0.2s;
+}
+
+.filter-btn.active {
+  background: var(--primary);
+  color: white;
+  font-weight: bold;
+}
+
+/* 本棚グリッド */
+.book-grid {
+  max-width: 1000px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 16px;
+}
+
+.book-card {
+  background: var(--card-bg);
+  border-radius: 12px;
+  padding: 10px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  transition: transform 0.2s;
+}
+
+.book-card:hover {
+  transform: translateY(-3px);
+}
+
+/* 手放し済みのグレーアウト処理 */
+.book-card.released {
+  filter: grayscale(100%);
+  opacity: 0.5;
+}
+
+.cover-wrapper {
+  width: 100%;
+  aspect-ratio: 1 / 1.41;
+  background-color: #eaeaea;
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 8px;
+  position: relative;
+}
+
+.cover-wrapper img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ISBNなし・画像なし時のダミー表紙 */
+.no-cover {
+  padding: 8px;
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: bold;
+  color: #555;
+  line-height: 1.3;
+}
+
+.badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  font-size: 0.65rem;
+  padding: 3px 6px;
+  border-radius: 4px;
+  font-weight: bold;
+  color: white;
+}
+
+.badge.read { background-color: #4caf50; }
+.badge.unread { background-color: #ff9800; }
+.badge.released { background-color: #757575; }
+
+.book-title {
+  font-size: 0.82rem;
+  font-weight: bold;
+  line-height: 1.3;
+  margin-bottom: 4px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.book-author {
+  font-size: 0.72rem;
+  color: var(--text-sub);
+  margin-top: auto;
+}

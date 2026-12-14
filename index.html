@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Bookshelf - 蔵書コンプ図鑑</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="dashboard">
+    <h1>📚 My Bookshelf</h1>
+    
+    <!-- 読了メーターエリア -->
+    <div class="meter-card">
+      <div class="meter-header">
+        <span class="meter-title">現在の読了率（手放し済みを除く）</span>
+        <span class="meter-stats" id="meter-stats">計算中...</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="progress-bar" style="width: 0%;"></div>
+      </div>
+    </div>
+
+    <!-- フィルターボタン -->
+    <div class="filters">
+      <button class="filter-btn active" data-filter="all">すべて</button>
+      <button class="filter-btn" data-filter="owned">手元にある本</button>
+      <button class="filter-btn" data-filter="unread">積読・未読</button>
+      <button class="filter-btn" data-filter="read">読了</button>
+      <button class="filter-btn" data-filter="released">手放し済み</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="book-grid" id="book-grid"></div>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
