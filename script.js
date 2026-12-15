@@ -116,7 +116,7 @@ function renderBooks(filter) {
       badgeHtml = `<span class="badge unread">${book['状態'] || '積読'}</span>`;
     }
 
-    const coverUrl = isbn ? `https://cover.openbd.jp/${isbn}.jpg` : '';
+    const coverUrl = isbn ? `https://cover.openbd.jp/{isbn}.jpg` : '';
     const safeTitle = title.replace(/'/g, '&#39;').replace(/"/g, '&quot;');
     const coverHtml = coverUrl
       ? `<img src="${coverUrl}" alt="${safeTitle}" onerror="this.outerHTML='<div class=\\'no-cover\\'>${safeTitle}</div>'">`
