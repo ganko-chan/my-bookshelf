@@ -1,25 +1,30 @@
 let allBooks = [];
+const coverCache = new Map(); // ISBNごとの表紙URLキャッシュ
 
-// CSV読み込み
+// CSV読み込み（UTF-8 / Shift-JIS 自動対応）
 async function loadBooks() {
   try {
     const response = await fetch('books.csv');
-    let text = await response.text();
-    // UTF-8 BOMを除去
+    const buffer = await response.arrayBuffer();
+
+    let text = new TextDecoder('utf-8').decode(buffer);
+    if (text.includes('\uFFFD')) {
+      text = new TextDecoder('shift-jis').decode(buffer);
+    }
+
     text = text.replace(/^\uFEFF/, '');
     allBooks = parseCSV(text);
-    console.log('読み込んだデータサンプル:', allBooks[0]); // 確認用
     updateMeter();
-    renderBooks('all');
+    await renderBooks('all');
   } catch (error) {
     console.error('CSVの読み込みに失敗しました:', error);
     document.getElementById('book-grid').innerHTML =
-      '<p>books.csvの読み込みに失敗しました。ローカルサーバー経由で開いているか確認してください。</p>';
+      '<p>CSVファイルの読み込みに失敗しました。</p>';
   }
 }
 
-// ダブルクォーテーション内のカンマにも対応したCSVパーサー
-function parseCSVLine(line) {
+// 1行パース（カンマ・タブ両対応）
+function parseCSVLine(line, delimiter = ',') {
   const result = [];
   let current = '';
   let inQuotes = false;
@@ -35,7 +40,7 @@ function parseCSVLine(line) {
       } else {
         inQuotes = !inQuotes;
       }
-    } else if (char === ',' && !inQuotes) {
+    } else if (char === delimiter && !inQuotes) {
       result.push(current.trim());
       current = '';
     } else {
@@ -47,19 +52,63 @@ function parseCSVLine(line) {
 }
 
 function parseCSV(text) {
-  const lines = text.trim().split(/\r?\n/).filter(line => line.trim() !== '');
-  if (lines.length < 2) return [];
+  const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
+  if (lines.length === 0) return [];
 
-  const headers = parseCSVLine(lines[0]).map(h => h.replace(/^"|"$/g, '').trim());
+  let headerIndex = lines.findIndex(line => line.includes('タイトル') && line.includes('著者名'));
+  if (headerIndex === -1) headerIndex = 0;
 
-  return lines.slice(1).map(line => {
-    const values = parseCSVLine(line).map(v => v.replace(/^"|"$/g, '').trim());
+  const headerLine = lines[headerIndex];
+  const delimiter = headerLine.includes('\t') && !headerLine.includes(',') ? '\t' : ',';
+  const headers = parseCSVLine(headerLine, delimiter).map(h => h.replace(/^"|"$/g, '').trim());
+
+  return lines.slice(headerIndex + 1).map(line => {
+    const values = parseCSVLine(line, delimiter).map(v => v.replace(/^"|"$/g, '').trim());
     const book = {};
     headers.forEach((header, i) => {
       book[header] = values[i] ?? '';
     });
     return book;
-  });
+  }).filter(book => Object.values(book).some(v => v !== ''));
+}
+
+// Qiita記事のように api.openbd.jp から summary.cover を取得（なければGoogle Booksを試す）
+async function fetchCoverUrl(isbn) {
+  if (!isbn) return '';
+  if (coverCache.has(isbn)) return coverCache.get(isbn);
+
+  try {
+    const res = await fetch(`https://api.openbd.jp/v1/get?isbn=${encodeURIComponent(isbn)}`);
+    if (res.ok) {
+      const data = await res.json();
+      const openBdCover = data?.[0]?.summary?.cover;
+      if (openBdCover) {
+        coverCache.set(isbn, openBdCover);
+        return openBdCover;
+      }
+    }
+  } catch (e) {
+    console.warn('OpenBD取得エラー:', isbn, e);
+  }
+
+  // OpenBDでcoverが空だった場合のフォールバック（Google Books）
+  try {
+    const gbRes = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${encodeURIComponent(isbn)}`);
+    if (gbRes.ok) {
+      const gbData = await gbRes.json();
+      const thumb = gbData?.items?.[0]?.volumeInfo?.imageLinks?.thumbnail;
+      if (thumb) {
+        const httpsThumb = thumb.replace(/^http:\/\//i, 'https://');
+        coverCache.set(isbn, httpsThumb);
+        return httpsThumb;
+      }
+    }
+  } catch (e) {
+    console.warn('Google Books取得エラー:', isbn, e);
+  }
+
+  coverCache.set(isbn, '');
+  return '';
 }
 
 // 読了メーターの計算と更新（手放し済みを除外）
@@ -83,8 +132,17 @@ function isReleased(book) {
   return val !== '' && val !== 'FALSE' && val !== '0' && val !== '未';
 }
 
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 // 本棚の描画
-function renderBooks(filter) {
+async function renderBooks(filter) {
   const grid = document.getElementById('book-grid');
   grid.innerHTML = '';
 
@@ -97,7 +155,7 @@ function renderBooks(filter) {
     return true;
   });
 
-  filtered.forEach(book => {
+  for (const book of filtered) {
     const released = isReleased(book);
     const isRead = book['状態'] === '読了';
     const isbn = String(book['ISBN'] || '').replace(/[^0-9X]/gi, '').trim();
@@ -113,13 +171,15 @@ function renderBooks(filter) {
     } else if (isRead) {
       badgeHtml = '<span class="badge read">読了</span>';
     } else {
-      badgeHtml = `<span class="badge unread">${book['状態'] || '積読'}</span>`;
+      badgeHtml = `<span class="badge unread">${escapeHtml(book['状態'] || '積読')}</span>`;
     }
 
-    const coverUrl = isbn ? `https://cover.openbd.jp/{isbn}.jpg` : '';
-    const safeTitle = title.replace(/'/g, '&#39;').replace(/"/g, '&quot;');
+    const coverUrl = await fetchCoverUrl(isbn);
+    const safeTitle = escapeHtml(title);
+    const safeAuthor = escapeHtml(author);
+
     const coverHtml = coverUrl
-      ? `<img src="${coverUrl}" alt="${safeTitle}" onerror="this.outerHTML='<div class=\\'no-cover\\'>${safeTitle}</div>'">`
+      ? `<img src="${escapeHtml(coverUrl)}" alt="${safeTitle}" loading="lazy" onerror="this.closest('.cover-wrapper').insertAdjacentHTML('afterbegin', '<div class=\\'no-cover\\'>${safeTitle}</div>'); this.remove();">`
       : `<div class="no-cover">${safeTitle}</div>`;
 
     card.innerHTML = `
@@ -127,11 +187,11 @@ function renderBooks(filter) {
         ${coverHtml}
         ${badgeHtml}
       </div>
-      <div class="book-title" title="${safeTitle}">${title}</div>
-      <div class="book-author">${author}</div>
+      <div class="book-title" title="${safeTitle}">${safeTitle}</div>
+      <div class="book-author">${safeAuthor}</div>
     `;
     grid.appendChild(card);
-  });
+  }
 }
 
 // フィルターボタンのイベント
